@@ -188,14 +188,15 @@ func TestWindowsDeliverShortcutsToTheApplication(t *testing.T) {
 	if handler == nil {
 		t.Fatal("the window was given no shortcut handler")
 	}
-	_, handled, err := handler(platform.KeyEvent{Modifiers: input.ModifierControl, Text: "W"})
+	_, handled, err := handler(platform.KeyEvent{Modifiers: input.ModifierControl, Text: "W", BaseText: "W"})
 	if err != nil || !handled {
 		t.Fatalf("handled = %t, err = %v", handled, err)
 	}
-	if _, handled, _ := handler(platform.KeyEvent{Modifiers: input.ModifierControl, Text: "x"}); handled {
+	if _, handled, _ := handler(platform.KeyEvent{Modifiers: input.ModifierMeta | input.ModifierShift, Text: "/", BaseText: "7"}); handled {
 		t.Fatal("a chord the application did not take was reported handled")
 	}
-	if len(got) != 2 || got[0].Text != "w" || got[0].Modifiers != gfx.ModifierControl {
+	if len(got) != 2 || got[0].Text != "w" || got[0].BaseText != "w" || got[0].Modifiers != gfx.ModifierControl ||
+		got[1].Text != "/" || got[1].BaseText != "7" {
 		t.Fatalf("the application saw %+v", got)
 	}
 	// A window with no shortcut handler of its own does not claim chords.

@@ -65,12 +65,17 @@ func (state *windowState) offerShortcut(first, second uintptr, mods input.Modifi
 		(normalizedKey(first) != input.KeyUnknown && normalizedKey(first) != input.KeySpace && normalizedKey(first) != input.KeyEnter) {
 		return false
 	}
-	event := platform.KeyEvent{Modifiers: mods, Repeat: second&(1<<30) != 0, Text: chordKeyText(first, second, mods&input.ModifierShift != 0)}
+	baseText := chordKeyText(first, second, false)
+	text := baseText
+	if mods&input.ModifierShift != 0 {
+		text = chordKeyText(first, second, true)
+	}
+	event := platform.KeyEvent{Modifiers: mods, Repeat: second&(1<<30) != 0, Text: text, BaseText: baseText}
 	if normalizedKey(first) == input.KeyEnter {
 		event.Key = input.KeyEnter
 	}
 	if normalizedKey(first) == input.KeySpace {
-		event.Key, event.Text = input.KeyUnknown, " "
+		event.Key, event.Text, event.BaseText = input.KeyUnknown, " ", " "
 	}
 	// A focused text field owns editing chords before application shortcuts.
 	// Otherwise a background terminal's copy/paste binding steals form input.

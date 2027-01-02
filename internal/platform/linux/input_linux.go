@@ -336,9 +336,10 @@ func (router eventRouter) key(keymap *xcbKeymap, event *xcbInputEvent, repeat bo
 	shortcutEvent := keyEvent
 	if router.config.OnShortcut != nil && key == input.KeyUnknown {
 		shortcutEvent.Text = keymap.shortcutText(event.Detail, event.State)
+		shortcutEvent.BaseText = keymap.shortcutBaseText(event.Detail, event.State)
 	}
 	if shortcutEvent.Key == input.KeySpace {
-		shortcutEvent.Key, shortcutEvent.Text = input.KeyUnknown, " "
+		shortcutEvent.Key, shortcutEvent.Text, shortcutEvent.BaseText = input.KeyUnknown, " ", " "
 	}
 	if shortcutEvent.Modifiers&(input.ModifierControl|input.ModifierMeta) != 0 &&
 		router.config.OnShortcut != nil && platform.ShortcutCandidate(shortcutEvent) &&
@@ -464,7 +465,7 @@ func (router eventRouter) deliverTypedWithShortcut(keyEvent platform.KeyEvent, k
 	// This path runs only after the input method declines the key. A character
 	// produced by Compose/dead keys remains text even if it is one bound key.
 	if shortcut.Key == input.KeySpace {
-		shortcut.Key, shortcut.Text = input.KeyUnknown, " "
+		shortcut.Key, shortcut.Text, shortcut.BaseText = input.KeyUnknown, " ", " "
 	}
 	if !composing && !composedText && shortcut.Modifiers&(input.ModifierControl|input.ModifierMeta) == 0 &&
 		router.config.OnShortcut != nil && platform.ShortcutCandidate(shortcut) && !router.text.ownsChord(keyEvent) {

@@ -501,8 +501,48 @@ func TestEventRouterOffersAShortcutItsLatinLetterOnAnyLayout(t *testing.T) {
 	if err := router.key(&keymap, &event, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(shortcuts) != 1 || shortcuts[0].Text != "c" || shortcuts[0].Modifiers != input.ModifierControl {
+	if len(shortcuts) != 1 || shortcuts[0].Text != "c" || shortcuts[0].BaseText != "c" || shortcuts[0].Modifiers != input.ModifierControl {
 		t.Fatalf("shortcut = %+v", shortcuts)
+	}
+}
+
+func TestEventRouterShortcutCarriesUnshiftedBaseText(t *testing.T) {
+	var shortcuts []platform.KeyEvent
+	router := eventRouter{
+		config: platform.Config{OnShortcut: func(event platform.KeyEvent) (platform.Frame, bool, error) {
+			shortcuts = append(shortcuts, event)
+			return platform.Frame{}, true, nil
+		}},
+		present: func(platform.Frame) error { return nil },
+	}
+	// German keycode 16: '7'/'/'; French AZERTY keycode 17: 'è'/'7';
+	// German keycode 18: 'ß'/'?' (non-ASCII unshifted, non-digit shifted).
+	keymap := xcbKeymap{first: 16, last: 18, perKeycode: 2, keysyms: []uint32{
+		'7', '/',
+		0x00e8, '7',
+		0x00df, '?',
+	}}
+	for _, tc := range []struct {
+		code     uint8
+		state    uint16
+		wantText string
+		wantBase string
+		wantMods input.Modifiers
+	}{
+		{16, xcbMod4 | xcbModShift, "/", "7", input.ModifierMeta | input.ModifierShift},
+		{17, xcbMod4 | xcbModShift, "7", "7", input.ModifierMeta | input.ModifierShift},
+		{17, xcbMod4, "è", "7", input.ModifierMeta},
+		{18, xcbMod4, "ß", "ß", input.ModifierMeta},
+		{18, xcbMod4 | xcbModShift, "?", "ß", input.ModifierMeta | input.ModifierShift},
+	} {
+		shortcuts = nil
+		event := xcbInputEvent{Detail: tc.code, State: tc.state}
+		if err := router.key(&keymap, &event, false); err != nil {
+			t.Fatal(err)
+		}
+		if len(shortcuts) != 1 || shortcuts[0].Text != tc.wantText || shortcuts[0].BaseText != tc.wantBase || shortcuts[0].Modifiers != tc.wantMods {
+			t.Fatalf("code=%d state=%#x: got %+v, want Text=%q BaseText=%q Mods=%v", tc.code, tc.state, shortcuts, tc.wantText, tc.wantBase, tc.wantMods)
+		}
 	}
 }
 

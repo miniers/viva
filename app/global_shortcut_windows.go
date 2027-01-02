@@ -3,7 +3,9 @@
 package app
 
 import (
+	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/vivaui/viva/gfx"
 	windowsplatform "github.com/vivaui/viva/internal/platform/windows"
@@ -17,12 +19,7 @@ func nativeRegisterGlobalShortcutWithResult(s GlobalShortcut, pressed func(), co
 	return stop, err
 }
 
-// punctuationVirtualKeys are the VK_OEM codes at the US layout's positions.
-// Unlike letters and digits, these keys' codes are not their ASCII values.
-var punctuationVirtualKeys = map[string]uint32{
-	";": 0xba, "=": 0xbb, ",": 0xbc, "-": 0xbd, ".": 0xbe, "/": 0xbf,
-	"`": 0xc0, "[": 0xdb, "\\": 0xdc, "]": 0xdd, "'": 0xde,
-}
+const globalShortcutPunctuation = "`-=[]\\;',./"
 
 func nativeRegisterGlobalShortcut(s GlobalShortcut, pressed func()) (func(), error) {
 	var modifiers uint32
@@ -39,7 +36,11 @@ func nativeRegisterGlobalShortcut(s GlobalShortcut, pressed func()) (func(), err
 		modifiers |= 8
 	}
 	key := uint32(0)
-	if virtualKey, ok := punctuationVirtualKeys[s.Key]; ok {
+	if len(s.Key) == 1 && strings.IndexByte(globalShortcutPunctuation, s.Key[0]) >= 0 {
+		virtualKey, ok := windowsplatform.ResolvePunctuationVirtualKey(rune(s.Key[0]))
+		if !ok {
+			return nil, fmt.Errorf("windows: global shortcut key %q is unavailable on the active keyboard layout", s.Key)
+		}
 		key = virtualKey
 	} else if len(s.Key) == 1 {
 		key = uint32(s.Key[0])

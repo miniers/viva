@@ -83,7 +83,7 @@ int vivaAccessibilityAction(uintptr_t handle, void *view, uint64_t node, int act
 viva_text_line *vivaShapedLine(const unsigned char *utf8, size_t length, double size, double weight) { return viva_text_line_create(utf8, length, size, weight); }
 viva_text_line *vivaShapedLineStyle(const unsigned char *utf8, size_t length, double size, double weight, int italic) { return viva_text_line_create_style(utf8, length, size, weight, italic); }
 viva_text_line *vivaShapedLineFace(const unsigned char *utf8, size_t length, double size, double weight, int italic, int face) { return viva_text_line_create_face(utf8, length, size, weight, italic, face); }
-int vivaShortcutEvent(uintptr_t handle, void *view, int key, int modifiers, int repeat, const unsigned char *utf8, size_t utf8Length) { return 0; }
+int vivaShortcutEvent(uintptr_t handle, void *view, int key, int modifiers, int repeat, const unsigned char *utf8, size_t utf8Length, const unsigned char *base, size_t baseLength) { return 0; }
 void vivaOpenURL(const char *url) {}
 void vivaOpenURLs(const char *urls, size_t length) {}
 void vivaOpenFile(const char *path) {}
@@ -1273,6 +1273,18 @@ int main(void) {
             kCGEventFlagMaskCommand | kCGEventFlagMaskAlternate)) isEqualToString:viva_key_characters(commandV)]);
         assert([viva_key_characters(viva_test_keyboard_event(9,
             kCGEventFlagMaskCommand | kCGEventFlagMaskControl)) isEqualToString:viva_key_characters(commandV)]);
+        // The shortcut base character strips Shift so shifted punctuation and
+        // digits keep the underlying key identity on the active shortcut layout.
+        NSEvent *commandShiftBackslash =
+            viva_test_keyboard_event(42, kCGEventFlagMaskCommand | kCGEventFlagMaskShift);
+        NSEvent *commandBackslash = viva_test_keyboard_event(42, kCGEventFlagMaskCommand);
+        assert([viva_key_shortcut_base_characters(commandShiftBackslash)
+            isEqualToString:viva_key_shortcut_base_characters(commandBackslash)]);
+        NSEvent *optionShiftBackslash =
+            viva_test_keyboard_event(42, kCGEventFlagMaskAlternate | kCGEventFlagMaskShift);
+        NSEvent *plainBackslash = viva_test_keyboard_event(42, 0);
+        assert([viva_key_shortcut_base_characters(optionShiftBackslash)
+            isEqualToString:viva_key_base_characters(plainBackslash)]);
         // Named keys keep their NSEvent character. Re-applying the modifiers
         // would turn them into control codes (Up became U+001E, Forward
         // Delete U+007F) and the application would lose the key.

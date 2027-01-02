@@ -79,3 +79,52 @@ int32_t viva_global_shortcut_test_event(uint32_t identifier, uint32_t kind) {
     });
     return status;
 }
+
+static int32_t viva_layout_chars_from_source(TISInputSourceRef source, const uint32_t *codes, uint32_t count, int32_t shifted, uint32_t *out_chars) {
+    if (source == NULL) {
+        return 0;
+    }
+    CFDataRef data = (CFDataRef)TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData);
+    if (data == NULL) {
+        return 0;
+    }
+    const UCKeyboardLayout *layout = (const UCKeyboardLayout *)CFDataGetBytePtr(data);
+    if (layout == NULL) {
+        return 0;
+    }
+    UInt8 kbdType = LMGetKbdType();
+    UInt32 modifierKeyState = shifted ? ((UInt32)shiftKey >> 8) : 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        UInt32 deadKeyState = 0;
+        UniChar chars[4];
+        UniCharCount length = 0;
+        OSStatus status = UCKeyTranslate(
+            layout,
+            (UInt16)codes[i],
+            kUCKeyActionDown,
+            modifierKeyState,
+            kbdType,
+            kUCKeyTranslateNoDeadKeysBit,
+            &deadKeyState,
+            4,
+            &length,
+            chars
+        );
+        out_chars[i] = (status == noErr && length == 1) ? (uint32_t)chars[0] : 0;
+    }
+    return 1;
+}
+
+int32_t viva_global_shortcut_layout_chars(const uint32_t *codes, uint32_t count, int32_t ascii_capable, int32_t shifted, uint32_t *out_chars) {
+    __block int32_t ok = 0;
+    viva_hot_key_main(^{
+        TISInputSourceRef source = ascii_capable
+            ? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()
+            : TISCopyCurrentKeyboardLayoutInputSource();
+        if (source != NULL) {
+            ok = viva_layout_chars_from_source(source, codes, count, shifted, out_chars);
+            CFRelease(source);
+        }
+    });
+    return ok;
+}

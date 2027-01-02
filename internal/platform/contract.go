@@ -733,6 +733,9 @@ type KeyEvent struct {
 	// Text is the character of a chord without its modifiers, set for raw
 	// terminal keys and shortcut offers (see gfx.KeyEvent).
 	Text string
+	// BaseText is the unshifted character of the pressed key on the active
+	// keyboard layout, set on shortcut offers (see gfx.KeyEvent).
+	BaseText string
 	// Typed is the text a printable key types with the modifiers in effect,
 	// set on the press of a terminal that asked for releases (see gfx.KeyEvent).
 	Typed string

@@ -403,7 +403,9 @@ extern int vivaShortcutEvent(
     int modifiers,
     int repeat,
     const unsigned char *utf8,
-    size_t utf8Length
+    size_t utf8Length,
+    const unsigned char *base,
+    size_t baseLength
 );
 
 // phase: 0 over, 1 leave, 2 drop. paths is the dropped paths joined by NUL, with
@@ -1002,6 +1004,54 @@ static NSString *viva_key_base_characters(NSEvent *event) {
         characters = event.charactersIgnoringModifiers;
     }
     return characters;
+}
+
+static BOOL viva_is_ascii_printable(NSString *characters) {
+    if (characters.length != 1) {
+        return NO;
+    }
+    unichar ch = [characters characterAtIndex:0];
+    return ch >= 0x20 && ch <= 0x7e;
+}
+
+static BOOL viva_is_ascii_digit(NSString *characters) {
+    if (characters.length != 1) {
+        return NO;
+    }
+    unichar ch = [characters characterAtIndex:0];
+    return ch >= '0' && ch <= '9';
+}
+
+// viva_key_shortcut_base_characters is the unshifted key character on the
+// shortcut layout: Command uses the ASCII-capable shortcut layout without Shift
+// (for example "7" for Command+Shift+7 on a German layout), while non-Command
+// chords use the active layout's unshifted character. When a layout puts a
+// non-ASCII character unshifted on a digit key (such as French AZERTY è/7),
+// the shifted ASCII digit is used as the key identity.
+static NSString *viva_key_shortcut_base_characters(NSEvent *event) {
+    NSEventModifierFlags modifiers = event.modifierFlags;
+    BOOL hasCommand = (modifiers & NSEventModifierFlagCommand) != 0;
+    NSString *base = nil;
+    if (hasCommand) {
+        base = [event charactersByApplyingModifiers:NSEventModifierFlagCommand];
+        if (base.length == 0 && (modifiers & NSEventModifierFlagShift) == 0 && event.characters.length > 0) {
+            base = event.characters;
+        }
+    }
+    if (base.length == 0) {
+        base = viva_key_base_characters(event);
+    }
+    if (!viva_is_ascii_printable(base)) {
+        NSEventModifierFlags shiftedMask = NSEventModifierFlagShift;
+        if (hasCommand) {
+            shiftedMask |= NSEventModifierFlagCommand;
+        }
+        NSString *shifted = [event charactersByApplyingModifiers:shiftedMask];
+        if (viva_is_ascii_digit(shifted)) {
+            return shifted;
+        }
+    }
+    return base;
 }
 
 static int viva_key_code(unichar key) {
@@ -2386,8 +2436,10 @@ static int viva_navigation_command(SEL selector) {
             replacement = _interpretedReplacement;
         }
         NSData *base = [characters dataUsingEncoding:NSUTF8StringEncoding];
+        NSData *baseKey = [viva_key_shortcut_base_characters(event) dataUsingEncoding:NSUTF8StringEncoding];
         if (base.length > 0 && vivaShortcutEvent(_callbackHandle, self, 0,
-                viva_modifier_flags(event.modifierFlags), event.isARepeat ? 1 : 0, base.bytes, base.length)) {
+                viva_modifier_flags(event.modifierFlags), event.isARepeat ? 1 : 0, base.bytes, base.length,
+                baseKey.length > 0 ? baseKey.bytes : NULL, baseKey.length)) {
             return;
         }
         BOOL alt = (event.modifierFlags & NSEventModifierFlagOption) != 0;
@@ -2424,6 +2476,7 @@ static int viva_navigation_command(SEL selector) {
 		int named = viva_terminal_key_code([characters characterAtIndex:0]);
 		if (named == 0) {
 			NSData *text = [characters dataUsingEncoding:NSUTF8StringEncoding];
+			NSData *baseKey = [viva_key_shortcut_base_characters(event) dataUsingEncoding:NSUTF8StringEncoding];
 			if (text.length > 0 && vivaShortcutEvent(
 					_callbackHandle,
 					self,
@@ -2431,7 +2484,9 @@ static int viva_navigation_command(SEL selector) {
 					viva_modifier_flags(event.modifierFlags),
 					event.isARepeat ? 1 : 0,
 					text.bytes,
-					text.length)) {
+					text.length,
+					baseKey.length > 0 ? baseKey.bytes : NULL,
+					baseKey.length)) {
 				return;
 			}
 		} else if (named == VIVA_KEY_ENTER && (control || command)) {
@@ -2443,6 +2498,8 @@ static int viva_navigation_command(SEL selector) {
 					named,
 					viva_modifier_flags(event.modifierFlags),
 					event.isARepeat ? 1 : 0,
+					NULL,
+					0,
 					NULL,
 					0)) {
 				return;

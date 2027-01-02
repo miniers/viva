@@ -823,9 +823,10 @@ func (painter *painter) shortcut(event platform.KeyEvent) (platform.Frame, bool,
 		return platform.Frame{}, false, nil
 	}
 	event.Text = normalizeShortcutText(event.Text)
+	event.BaseText = normalizeShortcutText(event.BaseText)
 	response := painter.onShortcut(gfx.KeyEvent{
 		Key: gfx.Key(event.Key), Modifiers: gfx.Modifiers(event.Modifiers), Target: painter.focus.Focused(),
-		Repeat: event.Repeat, Text: event.Text, Win32: event.Win32,
+		Repeat: event.Repeat, Text: event.Text, BaseText: event.BaseText, Win32: event.Win32,
 	})
 	focusChanged := painter.applyEventResult(response)
 	if !focusChanged && !response.Repaint {

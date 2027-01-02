@@ -656,9 +656,10 @@ func (w *gtkWindow) keyEvent(event uintptr) uintptr {
 	shortcutEvent := keyEvent
 	if w.config.OnShortcut != nil && key == input.KeyUnknown {
 		shortcutEvent.Text = w.shortcutText(e, e.State&gdkShiftMask != 0)
+		shortcutEvent.BaseText = w.shortcutBaseText(e)
 	}
 	if shortcutEvent.Key == input.KeySpace {
-		shortcutEvent.Key, shortcutEvent.Text = input.KeyUnknown, " "
+		shortcutEvent.Key, shortcutEvent.Text, shortcutEvent.BaseText = input.KeyUnknown, " ", " "
 	}
 	composing := w.text != nil && w.text.state.Composing || w.ime != nil && w.ime.composing()
 	if w.config.OnShortcut != nil && platform.ShortcutCandidate(shortcutEvent) &&
@@ -810,6 +811,21 @@ func (w *gtkWindow) shortcutText(e *gdkEventKey, shifted bool) string {
 		return string(r)
 	}
 	return ""
+}
+
+// shortcutBaseText returns the unshifted base character of a key for shortcut
+// identity. When a layout puts a non-ASCII character unshifted on a digit key
+// (such as French AZERTY è/7), the shifted ASCII digit is returned instead.
+func (w *gtkWindow) shortcutBaseText(e *gdkEventKey) string {
+	base := w.shortcutText(e, false)
+	if len(base) == 1 && base[0] >= 0x20 && base[0] <= 0x7e {
+		return base
+	}
+	shifted := w.shortcutText(e, true)
+	if len(shifted) == 1 && shifted[0] >= '0' && shifted[0] <= '9' {
+		return shifted
+	}
+	return base
 }
 
 // level3Key reports whether keycode is a Level3-shift key in the keyboard

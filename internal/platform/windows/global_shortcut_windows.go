@@ -9,6 +9,36 @@ import (
 	"unsafe"
 )
 
+var vkKeyScanEx = user.NewProc("VkKeyScanExW")
+
+// ResolvePunctuationVirtualKey resolves a punctuation character to the virtual
+// key that produces it unshifted on the active keyboard layout. Characters that
+// require Shift or AltGr on the active layout are rejected so registration
+// never binds a different physical key.
+func ResolvePunctuationVirtualKey(ch rune) (uint32, bool) {
+	layout, _, _ := getKeyboardLayout.Call(0)
+	return resolvePunctuationVirtualKey(ch, func(r rune) int16 {
+		ret, _, _ := vkKeyScanEx.Call(uintptr(r), layout)
+		return int16(ret)
+	})
+}
+
+func resolvePunctuationVirtualKey(ch rune, scan func(rune) int16) (uint32, bool) {
+	if scan == nil {
+		return 0, false
+	}
+	value := scan(ch)
+	if value == -1 {
+		return 0, false
+	}
+	vk := uint32(uint16(value) & 0xff)
+	shiftState := uint8((uint16(value) >> 8) & 0xff)
+	if vk == 0 || shiftState != 0 {
+		return 0, false
+	}
+	return vk, true
+}
+
 // RegisterGlobalShortcut uses a private, blocking Win32 message queue. The
 // thread exists only for a live registration and never polls or paints.
 func RegisterGlobalShortcut(modifiers, key uint32, pressed func()) (func(), error) {

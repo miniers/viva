@@ -168,6 +168,21 @@ func (keymap *xcbKeymap) shortcutText(keycode uint8, state uint16) string {
 	return keymap.text(keycode, state)
 }
 
+// shortcutBaseText returns the unshifted base character of a key for shortcut
+// identity. When a layout puts a non-ASCII character unshifted on a digit key
+// (such as French AZERTY è/7), the shifted ASCII digit is returned instead.
+func (keymap *xcbKeymap) shortcutBaseText(keycode uint8, state uint16) string {
+	base := keymap.shortcutText(keycode, state&^(xcbModShift|xcbModLock))
+	if len(base) == 1 && base[0] >= 0x20 && base[0] <= 0x7e {
+		return base
+	}
+	shifted := keymap.shortcutText(keycode, (state&^xcbModLock)|xcbModShift)
+	if len(shifted) == 1 && shifted[0] >= '0' && shifted[0] <= '9' {
+		return shifted
+	}
+	return base
+}
+
 // hasPair reports whether the row has a symbol at column.
 func hasPair(symbols []uint32, column int) bool {
 	return column < len(symbols) && (symbols[column] != 0 || column+1 < len(symbols) && symbols[column+1] != 0)

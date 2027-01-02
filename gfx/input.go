@@ -217,6 +217,11 @@ type KeyEvent struct {
 	// Release marks a key going up (see above).
 	Release bool
 	Text    string
+	// BaseText is the unshifted character of the pressed key on the active
+	// keyboard layout (for example "7" for Shift+7 on a German layout, or "\\"
+	// for Shift+\ on a US layout), set on shortcut events (app.Config.OnShortcut)
+	// when the platform can identify the base key. Letters are lower-case.
+	BaseText string
 	// Typed is the text a printable key types with the modifiers in effect,
 	// "A" for Shift+a, "!" for Shift+1 on a US layout, on the press of a
 	// terminal that asked for key releases (app.TextInput.KeyReleases). Text

@@ -27,11 +27,13 @@ while the main event loop is running.
 
 Keys are ASCII letters/digits, F1–F24, Space, Enter, Escape, Tab or one of the
 punctuation keys `` ` - = [ ] \ ; ' , . / ``, named by its unshifted character; at
-least one modifier is required. Windows uses US key positions for punctuation,
-and reserves F12 for debuggers and reports an error.
+least one modifier is required. Windows resolves punctuation against the active
+keyboard layout (rejecting characters that require Shift or AltGr), and reserves
+F12 for debuggers and reports an error.
 Conflicts are returned to the caller, so it can retain the previous setting.
-macOS supports F1–F20 and uses ANSI key positions for letters, digits and
-punctuation.
+macOS supports F1–F20 and resolves letters, digits and punctuation against the
+active keyboard layout (falling back to the ASCII-capable layout, and checking
+the Shift level for digits on layouts such as French AZERTY).
 Linux resolves keycodes at registration using the current X keyboard map and
 uses the usual X11 Alt (Mod1) and Super (Mod4) masks. Native Wayland and other
 backends return `app.ErrUnsupported`. XWayland cannot provide desktop-wide
